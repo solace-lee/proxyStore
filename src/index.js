@@ -36,19 +36,22 @@ function AddDependency(name, late) {
         },
     ];
 }
-function useDependency() {
+function useDependency(selector, customReact) {
     var _this = this;
-    var _a = react_1.useState(this.state.value), a = _a[0], setA = _a[1];
-    react_1.useEffect(function () {
+    var _a, _b, _c;
+    var _d = ((_a = customReact === null || customReact === void 0 ? void 0 : customReact.useState) !== null && _a !== void 0 ? _a : react_1.useState)(selector ? selector(this.state.value) : this.state.value), a = _d[0], setA = _d[1];
+    var selectorRef = ((_b = customReact === null || customReact === void 0 ? void 0 : customReact.useRef) !== null && _b !== void 0 ? _b : react_1.useRef)(selector);
+    selectorRef.current = selector; // 每次 render 同步更新(无 hooks 规则问题)
+    ((_c = customReact === null || customReact === void 0 ? void 0 : customReact.useEffect) !== null && _c !== void 0 ? _c : react_1.useEffect)(function () {
         var name = new Date().getTime() + "+" + Math.random();
-        _this.dependency.set(name, function (value) {
-            setA(value);
-        });
-        setA(_this.state.value); // 防止在当前渲染周期内值被更改过
-        return function () {
-            _this.dependency["delete"](name);
+        var recompute = function (value) {
+            return selectorRef.current ? selectorRef.current(value) : value;
         };
-    }, []);
+        _this.dependency.set(name, function (value) { return setA(recompute(value)); });
+        // 防止首次 mount 时 store.value 已被外部改过
+        setA(recompute(_this.state.value));
+        return function () { return _this.dependency["delete"](name); };
+    }, [setA]);
     return [
         a,
         function (value) {
@@ -79,12 +82,12 @@ var HooksProxyStore = /** @class */ (function () {
             set: function (newValue) {
                 if (this._value !== newValue) {
                     this._value = newValue;
-                    this.dependency.forEach(function (func) {
-                        if (typeof func === "function") {
-                            func(newValue);
-                        }
-                    });
                 }
+                this.dependency.forEach(function (func) {
+                    if (typeof func === "function") {
+                        func(newValue);
+                    }
+                });
             },
             get: function () {
                 return this._value;
@@ -98,12 +101,12 @@ var HooksProxyStore = /** @class */ (function () {
             set: function (target, key, value) {
                 if (target[key] !== value) {
                     target[key] = value;
-                    that.dependency.forEach(function (func) {
-                        if (typeof func === "function") {
-                            func(value);
-                        }
-                    });
                 }
+                that.dependency.forEach(function (func) {
+                    if (typeof func === "function") {
+                        func(value);
+                    }
+                });
                 return true;
             }
         };

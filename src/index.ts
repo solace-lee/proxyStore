@@ -48,19 +48,23 @@ function AddDependency(
   ];
 }
 
-function useDependency(this: HooksProxyStore): [stateValue, Function] {
-  const [a, setA] = useState(this.state.value);
+function useDependency(this: HooksProxyStore, selector: Function, customReact: any): [stateValue, Function] {
+  const [a, setA] = (customReact?.useState ?? useState)(selector ? selector(this.state.value) : this.state.value);
+  const selectorRef = (customReact?.useRef ?? useRef)(selector);
 
-  useEffect(() => {
-    const name = `${new Date().getTime()}+${Math.random()}`
-    this.dependency.set(name, (value: stateValue) => {
-      setA(value);
-    });
-    setA(this.state.value) // 防止在当前渲染周期内值被更改过
-    return () => {
-      this.dependency.delete(name);
-    };
-  }, []);
+  selectorRef.current = selector;  // 每次 render 同步更新(无 hooks 规则问题)
+
+  (customReact?.useEffect ?? useEffect)(() => {
+    const name = `${new Date().getTime()}+${Math.random()}`;
+    const recompute = (value: stateValue) =>
+      selectorRef.current ? selectorRef.current(value) : value;
+
+    this.dependency.set(name, (value: stateValue) => setA(recompute(value)));
+    // 防止首次 mount 时 store.value 已被外部改过
+    setA(recompute(this.state.value));
+
+    return () => this.dependency.delete(name);
+  }, [setA]);
 
   return [
     a,
@@ -95,12 +99,12 @@ class HooksProxyStore {
       set: function (newValue: stateValue) {
         if (this._value !== newValue) {
           this._value = newValue;
-          this.dependency.forEach((func: Function) => {
-            if (typeof func === "function") {
-              func(newValue);
-            }
-          });
         }
+        this.dependency.forEach((func: Function) => {
+          if (typeof func === "function") {
+            func(newValue);
+          }
+        });
       },
       get: function () {
         return this._value;
@@ -115,12 +119,12 @@ class HooksProxyStore {
       set: function (target: any, key: string, value: stateValue) {
         if (target[key] !== value) {
           target[key] = value;
-          that.dependency.forEach((func: Function) => {
-            if (typeof func === "function") {
-              func(value);
-            }
-          });
         }
+        that.dependency.forEach((func: Function) => {
+          if (typeof func === "function") {
+            func(value);
+          }
+        });
         return true;
       },
     };
