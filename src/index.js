@@ -1,41 +1,6 @@
 "use strict";
 exports.__esModule = true;
 var react_1 = require("react");
-function AddDependency(name, late) {
-    var _this = this;
-    if (late === void 0) { late = false; }
-    // 添加依赖
-    var _a = react_1.useState(this.state.value), a = _a[0], setA = _a[1];
-    var isMounted = react_1.useRef(true);
-    if (late) {
-        this.dependency.set(name, function (value) {
-            setTimeout(function () {
-                if (isMounted.current) {
-                    setA(value);
-                }
-            });
-        }); // 添加依赖
-    }
-    else {
-        this.dependency.set(name, function (value) {
-            if (isMounted.current) {
-                setA(value);
-            }
-        }); // 添加依赖
-    }
-    react_1.useEffect(function () {
-        return function () {
-            isMounted.current = false;
-            _this.dependency["delete"](name);
-        };
-    }, [name]);
-    return [
-        a,
-        function (value) {
-            _this.state.value = value;
-        },
-    ];
-}
 function useDependency(selector, customReact) {
     var _this = this;
     var _a, _b, _c;
@@ -55,15 +20,17 @@ function useDependency(selector, customReact) {
     return [
         a,
         function (value) {
+            value = _this.filterFunction ? _this.filterFunction(value) : value;
             _this.state.value = value;
         },
     ];
 }
 var HooksProxyStore = /** @class */ (function () {
-    function HooksProxyStore(initValue) {
-        this.addDependency = AddDependency;
+    function HooksProxyStore(initValue, filterFunc) {
         this.useDependency = useDependency;
         this.dependency = new Map();
+        this.filterFunction = filterFunc;
+        initValue = this.filterFunction ? this.filterFunction(initValue) : initValue;
         if (window.Proxy && typeof window.Proxy === "function") {
             this.state = new Proxy({ value: initValue }, this._handler(this));
         }
@@ -121,7 +88,15 @@ var HooksProxyStore = /** @class */ (function () {
     };
     HooksProxyStore.prototype.setValue = function (value) {
         // 修改值
-        this.state.value = value;
+        this.state.value = this.filterFunction ? this.filterFunction(value) : value;
+    };
+    HooksProxyStore.prototype.setFilter = function (func) {
+        var current = this.state.value;
+        var next = func ? func(current) : current;
+        this.filterFunction = func;
+        if (next !== current) {
+            this.state.value = next;
+        }
     };
     HooksProxyStore.prototype.getValue = function () {
         // 获取值
