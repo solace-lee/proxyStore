@@ -110,7 +110,12 @@ class HooksProxyStore {
   }
 
   public setFilter(func: Function | null) {
+    const current = this.state.value;
+    const next = func ? func(current) : current;
     this.filterFunction = func;
+    if (next !== current) {
+      this.state.value = next;
+    }
   }
 
   public getValue(): stateValue {
