@@ -1,6 +1,6 @@
 {
   "name": "hooks-proxy-store",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "React proxyStore hooks",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",

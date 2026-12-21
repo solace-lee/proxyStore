@@ -9,44 +9,6 @@ type stateType = {
   _value?: stateValue;
 };
 
-function AddDependency(
-  this: HooksProxyStore,
-  name: string,
-  late = false
-): [stateValue, Function] {
-  // 添加依赖
-  const [a, setA] = useState(this.state.value);
-  const isMounted = useRef(true);
-  if (late) {
-    this.dependency.set(name, (value: stateValue) => {
-      setTimeout(() => {
-        if (isMounted.current) {
-          setA(value);
-        }
-      });
-    }); // 添加依赖
-  } else {
-    this.dependency.set(name, (value: stateValue) => {
-      if (isMounted.current) {
-        setA(value);
-      }
-    }); // 添加依赖
-  }
-
-  useEffect(() => {
-    return () => {
-      isMounted.current = false;
-      this.dependency.delete(name);
-    };
-  }, [name]);
-
-  return [
-    a,
-    (value: stateValue) => {
-      this.state.value = value;
-    },
-  ];
-}
 
 function useDependency(this: HooksProxyStore, selector: Function, customReact: any): [stateValue, Function] {
   const [a, setA] = (customReact?.useState ?? useState)(selector ? selector(this.state.value) : this.state.value);
@@ -69,6 +31,7 @@ function useDependency(this: HooksProxyStore, selector: Function, customReact: a
   return [
     a,
     (value: stateValue) => {
+      value = this.filterFunction ? this.filterFunction(value) : value;
       this.state.value = value;
     },
   ]
@@ -77,10 +40,12 @@ function useDependency(this: HooksProxyStore, selector: Function, customReact: a
 class HooksProxyStore {
   public dependency: Map<string, Function>;
   public state: stateType;
-  public addDependency: Function = AddDependency;
   public useDependency: Function = useDependency;
-  constructor(initValue: stateValue) {
+  public filterFunction: Function | null;
+  constructor(initValue: stateValue, filterFunc: Function | null) {
     this.dependency = new Map();
+    this.filterFunction = filterFunc;
+    initValue = this.filterFunction ? this.filterFunction(initValue) : initValue;
     if (window.Proxy && typeof window.Proxy === "function") {
       this.state = new Proxy({ value: initValue }, this._handler(this));
     } else {
@@ -140,7 +105,12 @@ class HooksProxyStore {
 
   public setValue(value: stateValue) {
     // 修改值
-    this.state.value = value;
+
+    this.state.value = this.filterFunction ? this.filterFunction(value) : value;
+  }
+
+  public setFilter(func: Function | null) {
+    this.filterFunction = func;
   }
 
   public getValue(): stateValue {
